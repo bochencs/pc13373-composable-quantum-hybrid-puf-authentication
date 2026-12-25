@@ -1,0 +1,8 @@
+=== PC-13373 Verification Suite: Composable Quantum & Hybrid PUF Authentication ===
+[PASS] Check 1: Ideal resource A_auth invariants & exact coupling bound (diff = Pr[Bad] = 1/2 at m=1).
+[PASS] Check 2: HLPUF exact 8-square Choi SOS bound, comb(q_P,2)(3/4)^m multi-query bound, and Bloch bound.
+[PASS] Check 3: qPUF Haar/SWAP/trap bounds + Offline Bell Uhlmann-Fuchs-van de Graaff bounds.
+[PASS] Check 4: HLPUF reuse Zeno attack (m=64, k=12800): adv >= 0.951850 >= 0.950652 (refutes k*2^-m = 6.939e-16).
+[PASS] Check 5: Online HEPUF exact Q(sqrt(2)) Pauli unmasking (8/8 branches) & HEPUF-QKD key recovery = 0.998480 >= 0.998479 at delta=0.
+[PASS] Check 6: All 6 negative tamper controls detected and rejected tampered configurations.
+=== ALL 6 VERIFICATION BLOCKS & 6 NEGATIVE TAMPER CONTROLS PASSED ===

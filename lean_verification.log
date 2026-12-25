@@ -1,0 +1,36 @@
+$ lake build
+ℹ [3255/3256] Built PC13373ComposablePUF (3.9s)
+info: PC13373ComposablePUF.lean:1004:0: 'PC13373.thm1_composition_preservation' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC13373ComposablePUF.lean:1005:0: 'PC13373.thm1_triangle_composition' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC13373ComposablePUF.lean:1006:0: 'PC13373.thm2a_ideal_auth_live_soundness' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC13373ComposablePUF.lean:1007:0: 'PC13373.thm2b_virtual_emulation_coupling' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC13373ComposablePUF.lean:1008:0: 'PC13373.thm3a_bloch_forging_bound_and_attainment' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC13373ComposablePUF.lean:1009:0: 'PC13373.thm3b_hlpuf_cloning_choi_bound_and_attainment' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC13373ComposablePUF.lean:1010:0: 'PC13373.thm3c_hlpuf_single_use_composable_error' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC13373ComposablePUF.lean:1011:0: 'PC13373.thm4a_qpuf_hrv_haar_complement_and_gswap' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC13373ComposablePUF.lean:1012:0: 'PC13373.thm4b_qpuf_lrv_hypergeometric_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC13373ComposablePUF.lean:1013:0: 'PC13373.thm4c_offline_bell_basis_independence_and_substitution' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: PC13373ComposablePUF.lean:1014:0: 'PC13373.thm5_hlpuf_reuse_zeno_impossibility' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC13373ComposablePUF.lean:1015:0: 'PC13373.thm6a_online_hepuf_pauli_unmasking' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC13373ComposablePUF.lean:1016:0: 'PC13373.thm6b_online_hepuf_stateless_impossibility' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC13373ComposablePUF.lean:1017:0: 'PC13373.thm7_hepuf_qkd_key_recovery_attack' depends on axioms: [propext, Classical.choice, Quot.sound]
+Build completed successfully (3256 jobs).
+$ lake env lean -DwarningAsError=true PC13373ComposablePUF.lean
+'PC13373.thm1_composition_preservation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC13373.thm1_triangle_composition' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC13373.thm2a_ideal_auth_live_soundness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC13373.thm2b_virtual_emulation_coupling' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC13373.thm3a_bloch_forging_bound_and_attainment' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC13373.thm3b_hlpuf_cloning_choi_bound_and_attainment' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC13373.thm3c_hlpuf_single_use_composable_error' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC13373.thm4a_qpuf_hrv_haar_complement_and_gswap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC13373.thm4b_qpuf_lrv_hypergeometric_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC13373.thm4c_offline_bell_basis_independence_and_substitution' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'PC13373.thm5_hlpuf_reuse_zeno_impossibility' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC13373.thm6a_online_hepuf_pauli_unmasking' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC13373.thm6b_online_hepuf_stateless_impossibility' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC13373.thm7_hepuf_qkd_key_recovery_attack' depends on axioms: [propext, Classical.choice, Quot.sound]

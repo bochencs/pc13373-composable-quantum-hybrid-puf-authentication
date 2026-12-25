@@ -1,0 +1,253 @@
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\pdfsuppressptexinfo=-1
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,array}
+\usepackage[pdfcreator={},pdfproducer={},hidelinks,bookmarks=false]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+\emergencystretch=1em
+
+\title{\textbf{Composable Device Authentication with Quantum and Hybrid Physical Unclonable Functions}}
+\author{Bo Chen\\
+\small University of Hong Kong}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We resolve the composable security problem for the five two-party hardware-assisted authentication protocols surveyed by Battarbee, Goswami, Kashefi, and Doosti (arXiv:2606.30636): high-resource and low-resource quantum-PUF identification ($\Pi_{\mathrm{hrv}}$ and $\Pi_{\mathrm{lrv}}$), prepare-and-measure hybrid locked PUF mutual authentication ($\Pi_{\mathrm{HL}}$), offline entanglement-based hybrid PUF authentication ($\Pi_{\mathrm{off}}$), and online hybrid entangled PUF authentication ($\Pi_{\mathrm{on}}$) together with its quantum-key-distribution (QKD) composition (arXiv:2605.04650). Using Constructive Cryptography, we define the filtered ideal device-authentication resource $(\mathcal{A}_{\mathrm{auth}}^{(B,\mu)}, \bot_E^{(\eta_c)})$ and establish a virtual-device internal-emulation coupling bound. Under strict single-use challenge consumption, $\Pi_{\mathrm{HL}}$ (for one round and $T$ sessions, with an exact $(3/4)^m$ bound on $1\to 2$ quantum-lock cloning and adaptive $q_P$-query mutual bound $(T+q_P)2^{-m} + T\binom{q_P}{2}(3/4)^m$), $\Pi_{\mathrm{hrv}}$, $\Pi_{\mathrm{lrv}}$, and $\Pi_{\mathrm{off}}$ implement $(\mathcal{A}_{\mathrm{auth}}^{(B,\mu)}, \bot_E^{(\eta_c)})$ with explicit non-asymptotic error bounds, and $\Pi_{\mathrm{off}}$ with ideal Bell pairs remains composably secure under challenge reuse. Conversely, we establish three composable impossibility results: (i) a two-stage Quantum Zeno coherent distinguisher extracts all $4m$ secret bits of a reused $\Pi_{\mathrm{HL}}$ challenge across $2R = O(m/\eta)$ sessions with zero-abort probability at least $1 - \pi^2 m / (2R)$, refuting Theorem~6 of Chakraborty et al.\ (\emph{Quantum} \textbf{7}, 1014, 2023); (ii) a public Pauli correction $(XZ)^b$ reduces stateless $\Pi_{\mathrm{on}}$ to an unlocked hybrid PUF, allowing $2r$-query chosen-challenge recovery with probability at least $1 - m 2^{-(r-1)}$ even at zero PUF bias $\delta = 0$ unless both parties enforce stateful one-time challenge blacklisting; and (iii) $2rN$ remote post-authentication network queries against stateless $\Pi_{\mathrm{on}}$ recover the full $2Nm$-bit key in Phys.\ Rev.\ Research \textbf{8}, L042024 (2026) with probability at least $1 - Nm 2^{-(r-1)}$.
+\end{abstract}
+
+\section{Introduction and Summary of Dichotomy}
+
+Hardware-based entity authentication binds identity verification to physical possession of an enrolled physical unclonable function (PUF) rather than solely to copyable secret bit strings. In a recent review of authentication in quantum networks, Battarbee, Goswami, Kashefi, and Doosti~\cite{Battarbee26} surveyed five quantum and hybrid PUF device-authentication protocols:
+\begin{enumerate}
+\item High-resource verifier quantum-PUF identification $\Pi_{\mathrm{hrv}}$ using SWAP or generalized SWAP (GSWAP) equality tests on stored quantum response states~\cite{Arapinis21,Doosti21};
+\item Low-resource verifier quantum-PUF identification $\Pi_{\mathrm{lrv}}$ delegating SWAP tests to the prover via random orthogonal trap states~\cite{Doosti21};
+\item Prepare-and-measure hybrid locked PUF mutual authentication $\Pi_{\mathrm{HL}}$ (\texttt{HLPUF}), combining a classical PUF with conjugate BB84 unlocking and response states~\cite{Chakraborty23};
+\item Offline entanglement-based hybrid PUF authentication $\Pi_{\mathrm{off}}$ consuming pre-shared Bell pairs over purely classical channels~\cite{Goswami26};
+\item Online hybrid entangled PUF authentication $\Pi_{\mathrm{on}}$ (\texttt{Online HEPUF}) transmitting halves of locally indistinguishable Bell pairs~\cite{Goswami26}, together with its direct composition as an initial key-generation subroutine for Wegman--Carter authenticated QKD~\cite{LaurentPuig26}.
+\end{enumerate}
+
+While stand-alone completeness and game-based soundness bounds were proved for each scheme in~\cite{Doosti21,Chakraborty23,Goswami26,LaurentPuig26}, Battarbee et al.~\cite{Battarbee26} noted that none of these protocols had been analyzed in a composable security framework. Specifically, it remained open whether each protocol, under its stated enrollment, device-access, and communication assumptions, implements an ideal device-authentication resource with quantified simulation error that remains valid under arbitrary protocol composition.
+
+We resolve this problem completely in Constructive Cryptography~\cite{Maurer11,MaurerRenner11}. Table~\ref{tab:dichotomy} summarizes the resulting operational classification. Lean~4 (\texttt{v4.35.0}) machine-checks all 14 reactive-composition, discrete-coupling, algebraic/Choi-SOS, combinatorial/hypergeometric, Quantum-Zeno unitary/Kraus, and Pauli-unmasking theorems itemized in the repository documentation, while $D$-dimensional Haar expectation, $m$-fold operator tensorization, and Uhlmann trace-distance steps are proved analytically below and cross-checked by exact arithmetic in Python.
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.28}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.6cm}c>{\raggedright\arraybackslash}p{7.3cm}@{}}
+\toprule
+\textbf{Protocol} & \textbf{Challenge Policy} & \textbf{Composable?} & \textbf{Simulation Error $\varepsilon$ or Distinguishing Bound} \\
+\midrule
+$\Pi_{\mathrm{hrv}}$ (GSWAP) & Single-use ($T \le B$) & Yes & $\varepsilon \le T\bigl(\frac{1}{M+1} + \frac{M}{M+1}\frac{d_E+N}{D}\bigr)^N$ \\
+$\Pi_{\mathrm{hrv}}$ (SWAP) & Single-use ($T \le B$) & Yes & $\varepsilon \le T\bigl(2^{-M} + (1 - 2^{-M})\frac{d_E+N}{D}\bigr)^N$ \\
+$\Pi_{\mathrm{lrv}}$ (trap \texttt{cVer}) & Single-use ($T \le B$) & Yes & $\varepsilon \le T\bigl[\binom{N/2}{c_{\min}}/\binom{N}{c_{\min}} + N\sqrt{(d_E+N)/D}\bigr]$ \\
+$\Pi_{\mathrm{HL}}$ (\texttt{HLPUF}) & Single-use ($T \le K$) & Yes & $\varepsilon_{\mathrm{uni}} \le T(\lambda_\delta^m + \varepsilon_{\mathrm{mod}})$; $\delta=0$: $\varepsilon_{\mathrm{mut}} \le (T+q_P)2^{-m} + T\binom{q_P}{2}(\frac{3}{4})^m$ \\
+$\Pi_{\mathrm{HL}}^{\mathrm{reuse}}$ (\texttt{HLPUF}) & Stated reuse ($2R$) & \textbf{No} & $\inf_{\sigma_E} d^{\mathbf{D}_{\mathrm{Zeno}}} \ge (\cos^2\frac{\pi}{2R})^{2mR} \ge 1 - \frac{\pi^2 m}{2R}$ ($\delta = 0$) \\
+$\Pi_{\mathrm{off}}$ (Bell pairs) & Single-use / $\epsilon=0$ reuse & Yes & Ind.: $T\bigl[(\frac{1}{2}+\sqrt{\epsilon})^m + (\frac{3+4\delta^2}{4}+\sqrt{\epsilon})^m\bigr]$; joint: $T\bigl[2^{-m}+(\frac{3+4\delta^2}{4})^m+\sqrt{\epsilon_{\mathrm{tot}}}\bigr]$ \\
+$\Pi_{\mathrm{on}}$ / QKD~\cite{LaurentPuig26} & Stateless reuse / QKD & \textbf{No} & $\inf_{\sigma_E} d^{\mathbf{D}} \ge (1 - 2^{-(r-1)})^{Nm} \ge 1 - Nm 2^{-(r-1)}$ ($\delta = 0$) \\
+$\Pi_{\mathrm{on}}^{\mathrm{stateful}}$ & 1-time blacklist ($\mathcal{V},\mathcal{P}$) & Yes & $\varepsilon \le T\bigl(\lambda_\delta^m + \varepsilon_{\mathrm{CPUF}}(q_{\mathrm{trans}}+T)\bigr)$ \\
+\bottomrule
+\end{tabular}
+\caption{Composable security classification across the five surveyed device-authentication protocols, where $\lambda_\delta := \frac{1}{2} + \delta\sqrt{(1+4\delta^2)/2}$ and $c_{\min} := \lceil N/4 - \Delta\rceil$.}
+\label{tab:dichotomy}
+\end{table}
+
+\section{Ideal Resource $(\mathcal{A}_{\mathrm{auth}}^{(B,\mu)}, \bot_E^{(\eta_c)})$ and Virtual-Device Coupling}
+
+Consider reactive three-interface quantum systems $\mathcal{S}$ exposing interfaces $(V, P, E)$ to the honest verifier, honest prover, and adversary. An environment $\mathbf{D}$ interacts adaptively with $(V, P, E)$ and outputs a bit $\mathbf{D}(\mathcal{S}) \in \{0, 1\}$. The distinguishing advantage is $d^{\mathbf{D}}(\mathcal{S}_1, \mathcal{S}_2) := |\Pr[\mathbf{D}(\mathcal{S}_1)=1] - \Pr[\mathbf{D}(\mathcal{S}_2)=1]|$. For an admissible environment class $\mathfrak{D}$, $\mathcal{S}_{\mathrm{real}}$ implements $\mathcal{S}_{\mathrm{ideal}}$ within error $\varepsilon$ if there exists a simulator $\sigma_E$ at interface $E$ such that $d^{\mathbf{D}}(\mathcal{S}_{\mathrm{real}}, \mathcal{S}_{\mathrm{ideal}}\sigma_E) \le \varepsilon$ for all $\mathbf{D} \in \mathfrak{D}$.
+
+\begin{theorem}[Composition Preservation and Triangle Inequality]\label{thm:comp}
+Let $\pi_{\mathrm{ctx}}$ be any outer protocol calling the authentication system such that $\mathbf{D}_{\mathrm{out}} \circ \pi_{\mathrm{ctx}} \in \mathfrak{D}$ whenever $\mathbf{D}_{\mathrm{out}} \in \mathfrak{D}_{\mathrm{out}}$. If $d^{\mathbf{D}}(\mathcal{S}_{\mathrm{real}}, \mathcal{A}_{\mathrm{auth}}\sigma_E) \le \varepsilon$ for all $\mathbf{D} \in \mathfrak{D}$, then $d^{\mathbf{D}_{\mathrm{out}}}(\pi_{\mathrm{ctx}}(\mathcal{S}_{\mathrm{real}}), \pi_{\mathrm{ctx}}(\mathcal{A}_{\mathrm{auth}}\sigma_E)) \le \varepsilon$. Moreover, sequential replacement of $\varepsilon_1$- and $\varepsilon_2$-realizations on $\mathfrak{D}$ incurs error at most $\varepsilon_1 + \varepsilon_2$.
+\end{theorem}
+\begin{proof}
+System composition satisfies $\mathbf{D}_{\mathrm{out}}(\pi_{\mathrm{ctx}}(\mathcal{S})) = (\mathbf{D}_{\mathrm{out}} \circ \pi_{\mathrm{ctx}})(\mathcal{S})$, proving the first claim. The second claim follows from $|p_1 - p_3| \le |p_1 - p_2| + |p_2 - p_3|$.
+\end{proof}
+
+\begin{definition}[Filtered Ideal Device-Authentication Resource $(\mathcal{A}_{\mathrm{auth}}^{(B,\mu)}, \bot_E^{(\eta_c)})$]\label{def:ideal}
+Fix session capacity $B \in \mathbb{N}$, authentication mode $\mu \in \{1, 2\}$ ($\mu = 1$ unilateral, $\mu = 2$ verifier-initiated mutual), and passive completeness defect $\eta_c \in [0, 1)$ ($\eta_c = 0$ except in $\Pi_{\mathrm{lrv}}$). The core resource $\mathcal{A}_{\mathrm{auth}}^{(B,\mu)}$ holds state $(c, \mathsf{held}_P, \mathsf{open}, r_P, u_V)$ initialized to $(B, \mathsf{held}_P, 0, 0, 0)$:
+\begin{enumerate}
+\item \emph{Enrollment-state encapsulation}: Only the integer budget $c \in \{0,\dots,B\}$ and Boolean custody flag $\mathsf{held}_P \in \{0,1\}$ are stored; zero secret challenge-response data or quantum states exist inside or leak from $\mathcal{A}_{\mathrm{auth}}^{(B,\mu)}$.
+\item \emph{Session initiation}: On $\mathsf{InitVerify}$ at $V$ with $\mathsf{open}=0$, if $c=0$ output $\mathsf{Exhausted}$ at $V$; otherwise set $c \leftarrow c-1$, $\mathsf{open} \leftarrow 1$, $r_P \leftarrow 0$, set $u_V \leftarrow u_V + 1$ if $\mu=2$, and notify $E$ with $\mathsf{SessionStart}$.
+\item \emph{Live prover activation}: On $\mathsf{ActivateProver}$ at $P$, if $\mathsf{held}_P = 0$ output $\mathsf{ProverAbsent}$; otherwise increment $r_P \leftarrow r_P + 1$ if and only if $\mathsf{open} = 1$, and notify $E$ with $\mathsf{ProverReady}$.
+\item \emph{Mutual unlock delivery ($\mu=2$)}: On $\mathsf{DeliverUnlock}(b_P \in \{0,1\})$ at $E$, if $b_P = 1 \wedge \mathsf{held}_P = 1 \wedge u_V \ge 1$, set $u_V \leftarrow u_V - 1$ and output $\mathsf{Accept}_V$ at $P$; else output $\mathsf{Reject}_V$.
+\item \emph{Deterministic active verification delivery and passive filter $\bot_E^{(\eta_c)}$}: At active interface $E$, on $\mathsf{DeliverVerify}(b_V \in \{0,1\})$ while $\mathsf{open}=1$, set $\mathsf{open} \leftarrow 0$. If $b_V = 1 \wedge \mathsf{held}_P = 1 \wedge r_P \ge 1$, reset $r_P \leftarrow 0$ and deterministically output $\mathsf{Accept}_P$ at $V$; otherwise reset $r_P \leftarrow 0$ and deterministically output $\mathsf{Reject}_P$. In the absence of an adversary, the passive honest filter $\bot_E^{(\eta_c)}$ delivers $b_P = 1$ (when $\mu = 2$) and submits $b_V = 1$ with probability $1 - \eta_c$ ($b_V = 0$ with probability $\eta_c$).
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Ideal Soundness and Virtual-Device Coupling]\label{thm:coupling}
+In $\mathcal{A}_{\mathrm{auth}}^{(B,\mu)}$, $\mathsf{Accept}_P$ occurs if and only if $\mathsf{open} = 1 \wedge b_V = 1 \wedge \mathsf{held}_P = 1 \wedge r_P \ge 1$; activations of $P$ prior to $\mathsf{InitVerify}$ yield $\mathsf{Reject}_P$ unless $P$ is activated again while $\mathsf{open} = 1$; and when $\mu = 2$, $\mathsf{Accept}_V$ occurs at most once per initiated verifier session. Let $\sigma_E^{\mathrm{virt}}$ be the simulator at active interface $E$ of $\mathcal{A}_{\mathrm{auth}}^{(B,\mu)}$ that samples a virtual device $\widetilde{\mathcal{D}} \leftarrow \mathcal{MP}(\lambda)$ and virtual database $\widetilde{\mathtt{DB}}$ from the real setup law, answers transition and live prover queries using $\widetilde{\mathcal{D}}$, and forwards the real verification outcome to $b_V$ (and $b_P$) whenever credit is available. Coupling $(\mathcal{D}, \mathtt{DB}) = (\widetilde{\mathcal{D}}, \widetilde{\mathtt{DB}})$ on $(\Omega, \mathbb{P})$, let $\mathsf{Bad} \subseteq \Omega$ be the event that the real verifier accepts when $\mathsf{held}_P = 0 \vee r_P = 0$ (or, for $\mu = 2$, the real prover unlocks when $u_V = 0$). Then $d^{\mathbf{D}}(\mathcal{S}_{\mathrm{real}}, \mathcal{A}_{\mathrm{auth}}^{(B,\mu)}\sigma_E^{\mathrm{virt}}) \le \mathbb{P}[\mathsf{Bad}]$ for every $\mathbf{D}$.
+\end{theorem}
+\begin{proof}
+The state-machine invariants follow directly from Definition~\ref{def:ideal}, because $\mathsf{InitVerify}$ resets $r_P \leftarrow 0$ and $\mathsf{DeliverUnlock}$ decrements $u_V$. Because $\mathsf{DeliverVerify}$ and $\mathsf{DeliverUnlock}$ are deterministic at active interface $E$, under the identity coupling of $(\mathcal{D}, \mathtt{DB})$ and all measurement coins, the real execution and $\mathcal{A}_{\mathrm{auth}}^{(B,\mu)}\sigma_E^{\mathrm{virt}}$ satisfy $X_{\mathrm{real}}(\omega) = X_{\mathrm{ideal}}(\omega)$ identically on every sample point $\omega \notin \mathsf{Bad}$. Since output expectations lie in $[0, 1]$, $|\mathbb{E}[X_{\mathrm{real}}] - \mathbb{E}[X_{\mathrm{ideal}}]| \le \mathbb{E}[|X_{\mathrm{real}} - X_{\mathrm{ideal}}|\mathbf{1}_{\mathsf{Bad}}] \le \mathbb{P}[\mathsf{Bad}]$.
+\end{proof}
+
+\section{Composable Realizations Under Single-Use Challenge Consumption}
+
+For $(u, v) \in \{0,1\}^2$, write $|\phi(0,0)\rangle = |0\rangle$, $|\phi(0,1)\rangle = |1\rangle$, $|\phi(1,0)\rangle = |+\rangle$, and $|\phi(1,1)\rangle = |-\rangle$. In $\Pi_{\mathrm{HL}}$~\cite{Chakraborty23}, each challenge $x_s$ has response $f(x_s) = y^1(x_s)\parallel y^2(x_s) \in \{0,1\}^{2m}\times\{0,1\}^{2m}$ defining $m$-qubit states $|\psi_{y^1(x_s)}\rangle$ and $|\psi_{y^2(x_s)}\rangle$.
+
+\begin{theorem}[Single-Round and Multi-Session Single-Use \texttt{HLPUF}]\label{thm:hlpuf}
+Let $p = \frac{1}{2} + \delta$ with $\delta \in [0, \frac{1}{2}]$.
+\begin{enumerate}
+\item \emph{Exact Bloch bound}: For independent $p$-random bits $(u,v)$, $\rho_\delta := \mathbb{E}_{u,v}[|\phi(u,v)\rangle\langle\phi(u,v)|]$ has largest eigenvalue $\lambda_\delta := \frac{1}{2} + \delta\sqrt{(1+4\delta^2)/2}$, attained at Bloch coordinates $(r_x^*, r_z^*) = \bigl(\frac{1-2\delta}{\sqrt{2+8\delta^2}}, \frac{1+2\delta}{\sqrt{2+8\delta^2}}\bigr)$.
+\item \emph{Exact $1\to 2$ unlock-cloning bound}: At $\delta = 0$, every $m$-qubit completely positive trace-preserving (CPTP) cloner $\Phi_m$ satisfies
+\begin{equation}\label{eq:cloning}
+\frac{1}{4^m} \sum_{y^1 \in \{0,1\}^{2m}} \mathrm{Tr}\Bigl(\bigl(|\psi_{y^1}\rangle\langle\psi_{y^1}|^{\otimes 2}\bigr)\,\Phi_m\bigl(|\psi_{y^1}\rangle\langle\psi_{y^1}|\bigr)\Bigr) \le \left(\frac{3}{4}\right)^m,
+\end{equation}
+with equality attained by $m$ tensor copies of the two-Kraus equatorial cloner $K_0|0\rangle = \frac{\sqrt{3}}{2}|00\rangle + \frac{1}{2\sqrt{3}}|11\rangle$, $K_0|1\rangle = \frac{1}{2\sqrt{3}}(|01\rangle + |10\rangle)$, and $K_1 = (X\otimes X)K_0 X$.
+\item \emph{Simulation error}: Over $T \le K$ single-use sessions, $\Pi_{\mathrm{HL}}$ with $\sigma_E^{\mathrm{virt}}$ implements $(\mathcal{A}_{\mathrm{auth}}^{(K,1)}, \bot_E^{(0)})$ within $\varepsilon_{\mathrm{HL,uni}} \le T(\lambda_\delta^m + \varepsilon_{\mathrm{mod}}^{\mathrm{HL}}(q_{\mathrm{tot}},m))$ (giving $\varepsilon_{\mathrm{HL,uni}} \le 2^{-m}$ for a single round $T=1$ with an ideal unbiased PUF), and at $\delta = 0$ with independent CRPs implements $(\mathcal{A}_{\mathrm{auth}}^{(K,2)}, \bot_E^{(0)})$ against $q_P$ adaptive prover activations within $\varepsilon_{\mathrm{HL,mut}} \le (T + q_P)2^{-m} + T\binom{q_P}{2}(3/4)^m$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) Expanding in the Pauli basis gives $\rho_\delta = \frac{1}{2}I + \delta\bigl((\frac{1}{2}+\delta)Z + (\frac{1}{2}-\delta)X\bigr)$. For any state with Bloch vector $(r_x, r_y, r_z)$ obeying $r_x^2 + r_z^2 \le 1$, Lagrange's identity gives $\bigl[(\frac{1}{2}+\delta)r_z + (\frac{1}{2}-\delta)r_x\bigr]^2 \le \bigl[(\frac{1}{2}+\delta)^2 + (\frac{1}{2}-\delta)^2\bigr](r_x^2+r_z^2) \le \frac{1+4\delta^2}{2}$, yielding $\lambda_\delta$ and exact attainment at $(r_x^*, r_z^*)$.
+
+(2) Let $J_{\Phi_m} \succeq 0$ be the Choi matrix of $\Phi_m$ with $\mathrm{Tr}_{\mathrm{out}}(J_{\Phi_m}) = I_{2^m}$, so $\mathrm{Tr}(J_{\Phi_m}) = 2^m$. The left-hand side of~\eqref{eq:cloning} equals $\mathrm{Tr}(M^{\otimes m} J_{\Phi_m})$ where $M := \frac{1}{4}\sum_{u,v}|\phi(u,v)\rangle\langle\phi(u,v)|^{\otimes 3}$. On the even-parity index block $\{0,3,5,6\}$ and odd-parity index block $\{7,1,2,4\}$, $32M$ decomposes into two identical $4\times 4$ blocks $\mathrm{diag}(8,0,0,0) + 2\mathbf{1}\mathbf{1}^{\mathsf{T}}$. Because
+\[
+12(a^2+b^2+c^2+d^2) - 8a^2 - 2(a+b+c+d)^2 = 2(a-b-c-d)^2 + 4\bigl((b-c)^2+(b-d)^2+(c-d)^2\bigr) \ge 0,
+\]
+we have $\frac{3}{8}I_8 - M \succeq 0$, whence $\mathrm{Tr}(M^{\otimes m} J_{\Phi_m}) \le (\frac{3}{8})^m \cdot 2^m = (\frac{3}{4})^m$. Direct calculation verifies $K_0^\dagger K_0 + K_1^\dagger K_1 = I_2$ and two-copy pass probability $\frac{3}{4}$ on all four BB84 states.
+
+(3) Theorem~\ref{thm:coupling} bounds the distinguishing advantage by $\mathbb{P}[\mathsf{Bad}]$. Under single-use consumption, unmatched verifier acceptance requires forging an unrevealed $m$-qubit response state (bounded by $\lambda_\delta^m + \varepsilon_{\mathrm{mod}}^{\mathrm{HL}}$ per session~\cite{Chakraborty23}), and blind prover unlocking on $q_P$ queries to unissued challenges incurs $q_P 2^{-m}$. For $\ge 2$ unlocks on an issued challenge $x_s$ across $q_P$ adaptive prover queries, reveal $(y^1(x_{s'}), y^2(x_{s'}))_{s'\neq s}$ and $y^2(x_s)$ (independent of $y^1(x_s)$) to the adversary. The event is covered by $\bigcup_{1 \le i < j \le q_P} E_{s;i,j}$, where query $i$ is the first unlock on $x_s$, query $j$ is the second unlock on $x_s$, and intermediate queries $r \notin \{i\}$ addressing $x_s$ reject via $I_{2^m} - \Pi_{y^1(x_s)}$. Dominating each intermediate reject projection via $\mathrm{Tr}_{B_r}((I_E \otimes (I_{B_r} - \Pi_{y^1}))\sigma_{E B_r}) \preceq \mathrm{Tr}_{B_r}(\sigma_{E B_r})$ and deferring $\Pi_{y^1(x_s),B_i}$ across the $y^1(x_s)$-independent post-$i$ CPTP evolution reduces $\Pr[E_{s;i,j}]$ to $\mathrm{Tr}(M^{\otimes m} J_{\Phi_{s;i,j}}) \le (3/8)^m \mathrm{Tr}(J_{\Phi_{s;i,j}}) \le (3/4)^m$ for a trace-non-increasing CP map $\Phi_{s;i,j}$ ($\mathrm{Tr}(J_{\Phi_{s;i,j}}) \le 2^m$). Summing over $\binom{q_P}{2}$ pairs and $s \in \{1,\dots,T\}$ yields $T\binom{q_P}{2}(3/4)^m$.
+\end{proof}
+
+\begin{theorem}[Composable Single-Use Bounds for $\Pi_{\mathrm{hrv}}$, $\Pi_{\mathrm{lrv}}$, and $\Pi_{\mathrm{off}}$]\label{thm:others}
+Let $T \le B$ denote the number of single-use sessions.
+\begin{enumerate}
+\item \emph{$\Pi_{\mathrm{hrv}}$}: For a $D$-dimensional Haar unitary qPUF queried on a subspace of dimension at most $d_E < D$, consuming $N$ fresh Haar challenges ($M$ reference copies each) per session implements $(\mathcal{A}_{\mathrm{auth}}^{(B,1)}, \bot_E^{(0)})$ within
+\begin{align*}
+\varepsilon_{\mathrm{hrv\text{-}GSWAP}} &\le T\left(\frac{1}{M+1} + \frac{M}{M+1}\frac{d_E+N}{D}\right)^N, \\
+\varepsilon_{\mathrm{hrv\text{-}SWAP}} &\le T\left(2^{-M} + \left(1 - 2^{-M}\right)\frac{d_E+N}{D}\right)^N.
+\end{align*}
+\item \emph{$\Pi_{\mathrm{lrv}}$}: Consuming $N$ fresh Haar-random challenges per session (each paired with an orthogonal trap state, $4 \mid N$) with $N/2$ random valid states, $N/2$ orthogonal trap states, and \texttt{cVer} window $|c_1 - N/4| \le \Delta$ implements $(\mathcal{A}_{\mathrm{auth}}^{(B,1)}, \bot_E^{(\eta_c)})$ with passive completeness defect $\eta_c \le 2e^{-4\Delta^2/N}$ and simulation error
+\[
+\varepsilon_{\mathrm{lrv}} \le T\left[\frac{\binom{N/2}{c_{\min}}}{\binom{N}{c_{\min}}} + N\sqrt{\frac{d_E+N}{D}}\right] \le T\left(2^{-c_{\min}} + N\sqrt{\frac{d_E+N}{D}}\right), \qquad c_{\min} := \lceil N/4 - \Delta\rceil.
+\]
+\item \emph{$\Pi_{\mathrm{off}}$}: With $p$-random CPUF bits ($p = \frac{1}{2}+\delta$), across $T \le d$ single-use sessions, $\Pi_{\mathrm{off}}$ implements $(\mathcal{A}_{\mathrm{auth}}^{(d,1)}, \bot_E^{(0)})$ within
+\[
+\varepsilon_{\mathrm{off}}^{\mathrm{ind}} \le T\left[\left(\frac{1}{2} + \sqrt{\epsilon}\right)^m + \left(\frac{3+4\delta^2}{4} + \sqrt{\epsilon}\right)^m\right]
+\]
+for independent pre-shared pairs ($\rho_{V^m P^m E} = \bigotimes_{j=1}^m \rho_{V_j P_j E_j}$, $\langle\Phi^+|\rho_{V_j P_j}|\Phi^+\rangle \ge 1-\epsilon$), within
+\[
+\varepsilon_{\mathrm{off}}^{\mathrm{joint}} \le T\left[2^{-m} + \left(\frac{3+4\delta^2}{4}\right)^m + \sqrt{\epsilon_{\mathrm{tot}}}\right]
+\]
+for arbitrary correlated $m$-pair states with joint fidelity $\langle\Phi^{+\otimes m}|\rho_{V^m P^m}|\Phi^{+\otimes m}\rangle \ge 1 - \epsilon_{\mathrm{tot}}$, and at $\epsilon = 0$ preserves composable security under challenge reuse from a $d$-entry database within
+\[
+\varepsilon_{\mathrm{off}}^{\mathrm{reuse}} \le T\left[2^{-m} + d\left(\frac{3+4\delta^2}{4}\right)^m\right].
+\]
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) Conditioned on a $d$-dimensional queried subspace ($d \le d_E + N - 1$), Haar invariance on the $(D-d)$-dimensional orthogonal complement gives $\mathbb{E}[|\phi_i^r\rangle\langle\phi_i^r|] \preceq \bigl(\frac{d}{D} + \frac{1 - d/D}{D - d}\bigr) I_D = \frac{d+1}{D} I_D \preceq \frac{d_E+N}{D} I_D$. For $\mathrm{GSWAP}_M$, linearity in $|\phi_i^r\rangle\langle\phi_i^r|$ yields per-challenge expectation $\preceq \bigl(\frac{1}{M+1} + \frac{M}{M+1}\frac{d_E+N}{D}\bigr) I_D$. For $M$-copy $\mathrm{SWAP}$, all $M$ tests on challenge $i$ share $M$ copies of $|\phi_i^r\rangle$ via $E(\phi_i^r) = \frac{I_D + |\phi_i^r\rangle\langle\phi_i^r|}{2}$, obeying
+\begin{align*}
+E(\phi_i^r)^{\otimes M} &= 2^{-M} I_{D^M} + 2^{-M}\!\sum_{\emptyset \neq S \subseteq [M]}\!\Bigl(\bigotimes_{j \in S}|\phi_i^r\rangle\langle\phi_i^r| \otimes \bigotimes_{j \notin S} I_D\Bigr) \\
+&\preceq 2^{-M} I_{D^M} + 2^{-M}\!\sum_{\emptyset \neq S \subseteq [M]}\!\bigl(|\phi_i^r\rangle\langle\phi_i^r|_{\min S}\otimes I_{D^{M-1}}\bigr).
+\end{align*}
+Conditional Haar expectation bounds each of the $2^M - 1$ subset terms by $\frac{d_E+N}{D} I_{D^M}$, yielding $\mathbb{E}[E(\phi_i^r)^{\otimes M}] \preceq \bigl(2^{-M} + (1 - 2^{-M})\frac{d_E+N}{D}\bigr) I_{D^M}$; backward induction over $i = N,\dots,1$ and Theorem~\ref{thm:coupling} finish the proof. (For fixed $D$ and $N=1$, exact Haar Beta moments decay only as $\Theta(M^{-(D-1)})$ as $M \to \infty$, so security requires large $D$ and/or $N$.)
+
+(2) Trace-distance replacement of the $N$ unknown Haar outputs contributes trace-distance error at most $N\sqrt{(d_E+N)/D}$. For a random valid-position set $P \subset [N]$ of size $N/2$, a fixed string $S_N$ of weight $c_1$ satisfying $c_{\min} \le c_1 \le \lfloor N/4+\Delta\rfloor$ passes \texttt{cVer} if and only if $P \cap \mathrm{supp}(S_N) = \emptyset$, which occurs with probability
+\[
+\frac{\binom{N-c_1}{N/2}}{\binom{N}{N/2}} = \frac{\binom{N/2}{c_1}}{\binom{N}{c_1}} \le 2^{-c_1},
+\]
+maximized at $c_1 = c_{\min}$.
+
+(3) On $|\Phi^+\rangle$, matching bases $(y, y)$ produce $\Pr[a=b=0] = \Pr[a=b=1] = \frac{1}{2}$ independently of $y$, whereas mismatched bases $(y, 1-y)$ produce $\Pr[a=b] = \frac{1}{2}$; thus at $\epsilon = 0$, per-coordinate unmatched forgery ($r_P=0$) has probability $\le \frac{1}{2}$ and active substitution $\tilde{x} \neq x$ has expected probability $(p^2+(1-p)^2)\cdot 1 + 2p(1-p)\cdot \frac{1}{2} = \frac{3+4\delta^2}{4}$. For independent pairs $\rho_{V^m P^m E} = \bigotimes_{j=1}^m \rho_{V_j P_j E_j}$ with $\langle\Phi^+|\rho_{V_j P_j}|\Phi^+\rangle \ge 1-\epsilon$, let $|\Psi_j\rangle_{V_j P_j E'_j}$ purify $\rho_{V_j P_j E_j}$; Uhlmann's theorem gives $|\chi_j\rangle_{E'_j}$ with $|\langle\Psi_j|(\Phi^+_{V_j P_j}\otimes\chi_{E'_j})\rangle|^2 \ge 1 - \epsilon$, and Fuchs--van de Graaff gives $\frac{1}{2}\|\rho_{V_j P_j E_j} - |\Phi^+\rangle\langle\Phi^+|_{V_j P_j}\otimes\sigma_{E_j}\|_1 \le \sqrt{\epsilon}$. Thus per-coordinate unmatched guessing and matched substitution probabilities are bounded by $\frac{1}{2}+\sqrt{\epsilon}$ and $\frac{3+4\delta^2}{4}+\sqrt{\epsilon}$, yielding $\varepsilon_{\mathrm{off}}^{\mathrm{ind}}$. For arbitrary correlated states with joint fidelity $\ge 1 - \epsilon_{\mathrm{tot}}$, Uhlmann and Fuchs--van de Graaff bound the $m$-pair trace distance from $|\Phi^+\rangle\langle\Phi^+|^{\otimes m}\otimes\sigma_E$ by $\sqrt{\epsilon_{\mathrm{tot}}}$, giving $\varepsilon_{\mathrm{off}}^{\mathrm{joint}}$. When $\epsilon = 0$ and $\tilde{x}=x$, $a \sim \mathrm{Uniform}(\{0,1\}^m)$ leaks zero information about $f(x)$ across reused sessions.
+\end{proof}
+
+\section{Composable Impossibility Theorems}
+
+\begin{theorem}[Refutation of \texttt{HLPUF} Challenge Reusability]\label{thm:zeno}
+Fix $m \ge 1$ and $R \ge 1$. Under the challenge-reuse policy of Chakraborty et al.~\cite[Theorem~6]{Chakraborty23} (retaining challenges across non-aborting sessions), there exists a quantum polynomial-time distinguisher $\mathbf{D}_{\mathrm{Zeno}}$ using $2m$ persistent ancilla qubits across $2R$ active sessions followed by one offline session ($r_P = 0$) such that, for every simulator $\sigma_E$ on $\mathcal{A}_{\mathrm{auth}}^{(B,\mu)}$,
+\begin{equation}\label{eq:zeno}
+d^{\mathbf{D}_{\mathrm{Zeno}}}\Bigl(\Pi_{\mathrm{HL}}^{\mathrm{reuse}},\, \mathcal{A}_{\mathrm{auth}}^{(B,\mu)}\sigma_E\Bigr) \ge \left(\cos^2\frac{\pi}{2 R}\right)^{2 m R} \ge 1 - \frac{\pi^2 m}{2 R},
+\end{equation}
+even when the internal classical PUF is an unbiased uniform random function ($\delta = 0$).
+\end{theorem}
+\begin{proof}
+Let $|\phi_1\rangle,\dots,|\phi_{2m}\rangle \in \{|0\rangle,|1\rangle,|+\rangle,|-\rangle\}$ denote the $m$ unlocking and $m$ response qubits of a reused challenge $x$. In Stage~1 (sessions $1,\dots,R$), $\mathbf{D}_{\mathrm{Zeno}}$ prepares ancillas $|+\rangle_{A_\ell}$ and applies $U_Z(\theta_1) = \exp(-i\frac{\theta_1}{2} Z_\ell \otimes Z_{A_\ell})$ with $\theta_1 = \pi/R$ to each $|\phi_\ell\rangle$ in transit. If $|\phi_\ell\rangle = |v\rangle \in \{|0\rangle,|1\rangle\}$, the system qubit remains unentangled in $|v\rangle$ (passing verification with probability $1$) while $A_\ell$ rotates after $R$ sessions to $(-1)^{v+1} i |-\rangle$. If $|\phi_\ell\rangle = |\pm\rangle$, projecting the system qubit onto $|\pm\rangle$ applies $\langle\pm|U_Z(\theta_1)|\pm\rangle = \cos(\frac{\pi}{2R}) I_{A_\ell}$, passing all $R$ sessions with probability $(\cos^2\frac{\pi}{2R})^R$ while pinning $A_\ell$ to $|+\rangle$. Measuring $A_\ell$ in $\{|+\rangle,|-\rangle\}$ therefore identifies every basis $B_\ell \in \{Z, X\}$ with zero error whenever no session aborts.
+
+In Stage~2 (sessions $R+1,\dots,2R$), $\mathbf{D}_{\mathrm{Zeno}}$ prepares fresh ancillas $|+\rangle_{A'_\ell}$ and applies $\exp(-i\frac{\theta_2}{2} B_\ell \otimes Z_{A'_\ell})$ with $\theta_2 = \frac{\pi}{2R}$ in the recovered eigenbasis $B_\ell$. Since $|\phi_\ell\rangle$ is an eigenstate of $B_\ell$ with eigenvalue $(-1)^{v_\ell}$, Stage~2 causes zero disturbance (pass probability $1$) and rotates $A'_\ell$ after $R$ sessions to $e^{-i\pi/4}|+_Y\rangle$ ($v_\ell = 0$) or $e^{i\pi/4}|-_Y\rangle$ ($v_\ell = 1$), recovering every value bit $v_\ell$ deterministically. Conditioned on zero aborts across all $2R$ sessions---which occurs with probability $(\cos^2\frac{\pi}{2R})^{R N_X} \ge (\cos^2\frac{\pi}{2R})^{2mR}$---$\mathbf{D}_{\mathrm{Zeno}}$ initiates session $2R+1$ with $r_P = 0$ and submits the exact state $|\psi_{y^2(x)}\rangle$, forcing $\mathcal{V}$ to accept with probability $1$ in $\Pi_{\mathrm{HL}}^{\mathrm{reuse}}$, whereas $\mathcal{A}_{\mathrm{auth}}^{(B,\mu)}\sigma_E$ rejects with probability $1$ by Theorem~\ref{thm:coupling}. Finally, $0 \le \sin x \le x$ for $x = \frac{\pi}{2R} \in (0,\frac{\pi}{2}]$ and Bernoulli's inequality give $(\cos^2 x)^{2mR} = (1 - \sin^2 x)^{2mR} \ge 1 - 2mR\sin^2 x \ge 1 - \frac{\pi^2 m}{2R}$.
+\end{proof}
+
+\begin{theorem}[Pauli Unmasking and Stateless \texttt{Online HEPUF} Dichotomy]\label{thm:hepuf}
+In $\Pi_{\mathrm{on}}$~\cite[Protocol~2]{Goswami26}:
+\begin{enumerate}
+\item \emph{Pauli unmasking}: For every $(y^1, y^2, b) \in \{0,1\}^3$, conditioning $|\Phi^+\rangle$ ($y^2=0$) or $|\Psi^-\rangle$ ($y^2=1$) on prover outcome $b$ in basis $y^1$ occurs with probability $\frac{1}{2}$, and applying $U_b := (XZ)^b$ to the verifier qubit yields $\pm|\phi(y^1, y^2)\rangle$ with fidelity $1$.
+\item \emph{Stateless chosen-challenge failure}: Across $2r$ queries ($r \ge 1$) on challenge $x$ to a stateless \texttt{HEPUF} prover, measuring $U_{b_j}\rho_{V,j}U_{b_j}^\dagger$ $r$ times in $Z$ and $r$ times in $X$ recovers $(y^1(x), y^2(x)) \in \{0,1\}^{2m}$ with probability at least $(1 - 2^{-(r-1)})^m \ge 1 - m 2^{-(r-1)}$ even at $\delta = 0$, yielding distinguishing advantage
+\[
+\inf_{\sigma_E} d^{\mathbf{D}_{\mathrm{HEPUF}}}\Bigl(\Pi_{\mathrm{on}}^{\mathrm{reuse}},\, \mathcal{A}_{\mathrm{auth}}^{(B,1)}\sigma_E\Bigr) \ge 1 - m\, 2^{-(r-1)}.
+\]
+\item \emph{Stateful single-use repair}: If $f$ is $(q_{\mathrm{trans}}+T)$-unforgeable within $\varepsilon_{\mathrm{CPUF}}$ and both $\mathcal{V}$ and $\mathcal{P}$ blacklist every used challenge after one query, $\Pi_{\mathrm{on}}^{\mathrm{stateful}}$ implements $(\mathcal{A}_{\mathrm{auth}}^{(d,1)}, \bot_E^{(0)})$ within $T(\lambda_\delta^m + \varepsilon_{\mathrm{CPUF}})$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) Direct evaluation across all eight triples $(y^1, y^2, b)$ using $|\Phi^+\rangle = \frac{|00\rangle+|11\rangle}{\sqrt{2}} = \frac{|++\rangle+|--\rangle}{\sqrt{2}}$, $|\Psi^-\rangle = \frac{|01\rangle-|10\rangle}{\sqrt{2}} = \frac{|-+\rangle-|+-\rangle}{\sqrt{2}}$, and $XZ = \bigl(\begin{smallmatrix}0 & -1\\ 1 & 0\end{smallmatrix}\bigr)$ shows $(XZ)^b|b\oplus y^2\rangle = \pm|y^2\rangle$ and $(XZ)^b|+_{b\oplus y^2}\rangle = \pm|+_{y^2}\rangle$.
+
+(2) In the matching basis $y^1_j$, all $r$ unmasked outcomes equal $y^2_j$ deterministically; in the conjugate basis $1 - y^1_j$, the $r$ outcomes are i.i.d.\ $\mathrm{Bernoulli}(1/2)$ and thus non-constant with probability $1 - 2^{-(r-1)}$. By Bernoulli's inequality, all $m$ coordinates are uniquely identified with probability $(1 - 2^{-(r-1)})^m \ge 1 - m 2^{-(r-1)}$, enabling offline impersonation ($r_P = 0$) whenever $x$ is reused.
+
+(3) With mutual one-time blacklisting, an adversary without a live prover activation on $x_s$ receives zero evaluations of $x_s$. Unmatched acceptance on $x_s$ then reduces to the single-round Bloch functional of Theorem~\ref{thm:hlpuf}(1), bounded by $\lambda_\delta^m + \varepsilon_{\mathrm{CPUF}}$ per session.
+\end{proof}
+
+\begin{theorem}[Key-Recovery Collapse of Stateless \texttt{HEPUF}-Authenticated QKD]\label{thm:qkd}
+In Protocol~1 of Laurent-Puig et al.~\cite{LaurentPuig26}, where $K_{\mathrm{HEPUF}} = K_{\mathrm{QKD}}\parallel K_{\mathrm{AUT}}$ is extracted from $(y_1,\dots,y_N)$ across $N$ public classical challenges $x_1,\dots,x_N$ of $m$ Bell pairs each, an active network adversary who passively observes $x_1,\dots,x_N$ during honest authentication and subsequently issues $2rN$ remote queries ($r \ge 1$) over the unauthenticated public network channel by impersonating the verifier to Bob's online stateless \texttt{HEPUF} responder (requiring zero physical custody of Bob's module after Step~1(a) delivery, as permitted by the network-adversary model of~\cite{Goswami26,LaurentPuig26}) recovers the exact key $K_{\mathrm{HEPUF}}$ with probability at least $(1 - 2^{-(r-1)})^{Nm} \ge 1 - Nm 2^{-(r-1)}$ even at $\delta = 0$, breaking composable QKD key secrecy and Wegman--Carter channel authenticity with advantage at least $1 - Nm 2^{-(r-1)}$ (up to QKD completeness error).
+\end{theorem}
+\begin{proof}
+Applying the $2r$-query extractor of Theorem~\ref{thm:hepuf}(2) remotely over the public network channel to each recorded challenge $x_1,\dots,x_N$ against Bob's online responder recovers all $2Nm$ raw bits $(y_1,\dots,y_N)$ across the $Nm$ coordinates with probability $(1 - 2^{-(r-1)})^{Nm} \ge 1 - Nm 2^{-(r-1)}$. Combining $(y_1,\dots,y_N)$ with the public extractor seed $S_{\mathrm{INT}}$ yields $K_{\mathrm{QKD}}\parallel K_{\mathrm{AUT}}$, enabling deterministic Wegman--Carter tag forgery and full man-in-the-middle key substitution on the QKD stage. For Table~I of~\cite{LaurentPuig26} ($m = 44, N = 290$) and $r = 24$, $(1 - 2^{-23})^{12760} > 0.99848$, with linear Bernoulli lower bound $1 - 12760\cdot 2^{-23} = \frac{1046981}{1048576} > 0.99847$.
+\end{proof}
+
+\begin{thebibliography}{9}
+
+\bibitem{Battarbee26}
+C.~Battarbee, S.~Goswami, E.~Kashefi, and M.~Doosti,
+``Authentication in Quantum Networks,''
+arXiv:2606.30636 (2026).
+
+\bibitem{Arapinis21}
+M.~Arapinis, M.~Delavar, M.~Doosti, and E.~Kashefi,
+``Quantum Physical Unclonable Functions: Possibilities and Impossibilities,''
+\emph{Quantum} \textbf{5}, 475 (2021).
+
+\bibitem{Doosti21}
+M.~Doosti, N.~Kumar, M.~Delavar, and E.~Kashefi,
+``Client-Server Identification Protocols with Quantum PUF,''
+\emph{ACM Trans.\ Quantum Comput.} \textbf{2}(3), 12 (2021).
+
+\bibitem{Chakraborty23}
+K.~Chakraborty, M.~Doosti, Y.~Ma, C.~Wadhwa, M.~Arapinis, and E.~Kashefi,
+``Quantum Lock: A Provable Quantum Communication Advantage,''
+\emph{Quantum} \textbf{7}, 1014 (2023).
+
+\bibitem{Goswami26}
+S.~Goswami, M.~Doosti, and E.~Kashefi,
+``Hybrid Authentication Protocols for Advanced Quantum Networks,''
+\emph{Quantum Sci.\ Technol.} \textbf{11}(4), 045064 (2026), doi:10.1088/2058-9565/aea927, arXiv:2504.11552.
+
+\bibitem{LaurentPuig26}
+N.~Laurent-Puig, M.~Doosti, A.~Innocenzi, and E.~Diamanti,
+``Unconditional Authentication in Quantum Key Distribution via Hybrid Entangled Physical Unclonable Functions,''
+\emph{Phys.\ Rev.\ Research} \textbf{8}(4), L042024 (2026), doi:10.1103/9mjz-fddy, arXiv:2605.04650.
+
+\bibitem{Maurer11}
+U.~Maurer,
+``Constructive Cryptography -- A New Paradigm for Security Definitions and Proofs,''
+in \emph{Theory of Security and Applications (TOSCA 2011)}, Lecture Notes in Computer Science, vol.~6993, pp.~33--56 (2012).
+
+\bibitem{MaurerRenner11}
+U.~Maurer and R.~Renner,
+``Abstract Cryptography,''
+in \emph{Proc.\ Innovations in Computer Science (ICS 2011)}, Tsinghua University Press, pp.~1--21 (2011).
+
+\end{thebibliography}
+
+\end{document}
