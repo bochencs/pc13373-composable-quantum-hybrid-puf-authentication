@@ -393,7 +393,29 @@ def verify_qpuf_and_offline_bounds() -> None:
         assert corr_mix_guess <= Fraction(1, 2**m_test) + sqrt_eps_f <= joint_bound
         assert ind_bound > Fraction(0)
 
-    print("[PASS] Check 3: qPUF Haar/SWAP/trap bounds + Offline Bell Uhlmann-Fuchs-van de Graaff bounds.")
+    # 4. Noisy independent Bell completeness defect (Protocol 1 all-bit agreement)
+    # Werner state fidelity F = 1 - eps = 99/100, m = 100: exact per-pair agreement = 1 - 2*eps/3
+    eps_w = Fraction(1, 100)
+    m_w = 100
+    p_agree_werner = (Fraction(1) - Fraction(2, 3) * eps_w) ** m_w
+    p_agree_worst = (Fraction(1) - eps_w) ** m_w
+    assert p_agree_worst <= p_agree_werner
+    eta_c_werner = Fraction(1) - p_agree_werner
+    eta_c_bound = Fraction(1) - p_agree_worst
+    assert abs(float(p_agree_werner) - 0.5122724) < 1e-6
+    assert eta_c_werner <= eta_c_bound
+
+    # 5. Exact hybrid trace-distance bound for qPUF lrv-id: min(1, N(2d_E+N-1)/D) <= N*sqrt((d_E+N)/D)
+    for dim_d in (8, 16, 64, 256):
+        for n_slots in (4, 8, 12):
+            for d_e in (0, 1, 2, 5):
+                if d_e + n_slots >= dim_d:
+                    continue
+                lin_td = min(1.0, n_slots * (2 * d_e + n_slots - 1) / dim_d)
+                sqrt_td = n_slots * math.sqrt((d_e + n_slots) / dim_d)
+                assert lin_td <= sqrt_td + 1e-12
+
+    print("[PASS] Check 3: qPUF Haar/SWAP/trap hybrid bounds + Offline Bell Uhlmann & completeness-defect bounds.")
 
 
 # ---------------------------------------------------------------------------
